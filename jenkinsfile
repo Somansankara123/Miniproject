@@ -8,5 +8,11 @@ pipeline {
                 sh 'ls -la'
             }
         }
+ stage('Build Frontend') {
+            steps {
+                sh 'docker build -t frontend:jenkins-v1 ./Frontend'
+            }
+        }
     }
 }
+

@@ -1,3 +1,4 @@
+ 
 pipeline {
     agent any
 
@@ -8,24 +9,63 @@ pipeline {
                 sh 'ls -la'
             }
         }
- stage('Build Frontend') {
+
+        stage('Build Frontend') {
             steps {
                 sh 'docker build -t frontend:jenkins-v1 ./Frontend'
             }
         }
- stage('Build Backend') {
+
+        stage('Build Backend') {
             steps {
                 sh 'docker build -t backend:jenkins-v1 ./Backend'
             }
         }
- stage('Deploy') {
+
+        stage('Deploy') {
             steps {
                 sh 'docker compose -p miniproject up -d --no-build --pull never'
             }
         }
 
+        stage('Test Application') {
+            steps {
+                retry(3) {
+                    sh '''
+                        sleep 5
+                        docker exec miniproject-frontend-1 wget -qO- http://127.0.0.1/api/message
+                    '''
+                }
+            }
+        }
 
+        stage('Push to Docker Hub') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_TOKEN'
+                )]) {
+                    sh '''
+                        set +x
 
+                        export DOCKER_CONFIG=$(mktemp -d)
+                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+                        echo "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
+
+                        docker tag frontend:jenkins-v1 "$DOCKER_USER/frontend:jenkins-v1"
+                        docker tag backend:jenkins-v1 "$DOCKER_USER/backend:jenkins-v1"
+
+                        docker push "$DOCKER_USER/frontend:jenkins-v1"
+                        docker push "$DOCKER_USER/backend:jenkins-v1"
+
+                        docker logout
+                    '''
+                }
+            }
+        }
     }
 }
+
 

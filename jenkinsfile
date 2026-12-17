@@ -18,6 +18,13 @@ pipeline {
                 sh 'docker build -t backend:jenkins-v1 ./Backend'
             }
         }
+ stage('Deploy') {
+            steps {
+                sh 'docker compose -p miniproject up -d --no-build --pull never'
+            }
+        }
+
+
 
     }
 }
